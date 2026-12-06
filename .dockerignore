@@ -1,0 +1,8 @@
+# Allowlist (D24): ignore everything, then re-include only build inputs.
+# A new file (secrets, .env, binaries) stays out of the build context by default.
+*
+!go.mod
+!cmd/
+
+# Tests are not compiled into the image; excluding them keeps edits from busting the cache.
+**/*_test.go
