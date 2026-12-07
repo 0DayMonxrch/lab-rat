@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -82,7 +83,7 @@ func main() {
 func parseConfig(args []string) (config, error) {
 	fs := flag.NewFlagSet("loadgen", flag.ContinueOnError)
 	var c config
-	fs.StringVar(&c.url, "url", "", "target URL, e.g. http://lab-rat.default.svc.cluster.local/whoami (required)")
+	fs.StringVar(&c.url, "url", "", "target URL, e.g. http://lab-rat.lab-rat.svc.cluster.local/whoami (required)")
 	fs.IntVar(&c.rps, "rps", 50, fmt.Sprintf("requests per second, 1..%d", maxRPS))
 	fs.DurationVar(&c.duration, "duration", 60*time.Second, fmt.Sprintf("run length, (0, %s]", maxDuration))
 	fs.BoolVar(&c.keepalive, "keepalive", true, "reuse connections; false opens a new connection per request")
@@ -247,6 +248,7 @@ type stats struct {
 
 func aggregate(results <-chan result, out io.Writer, start time.Time, done chan<- *stats) {
 	st := &stats{versions: map[string]int{}, hosts: map[string]int{}, classes: map[string]int{}}
+	win := newWindow()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for {
@@ -256,6 +258,7 @@ func aggregate(results <-chan result, out io.Writer, start time.Time, done chan<
 				done <- st
 				return
 			}
+			win.add(r)
 			if r.class != "" {
 				st.errs++
 				st.classes[r.class]++
@@ -266,9 +269,51 @@ func aggregate(results <-chan result, out io.Writer, start time.Time, done chan<
 			st.hosts[r.hostname]++
 			st.latencies = append(st.latencies, r.latency)
 		case <-tick.C:
-			fmt.Fprintf(out, "t=%3.0fs ok=%d errors=%d\n", time.Since(start).Seconds(), st.ok, st.errs)
+			fmt.Fprintf(out, "t=%3.0fs ok=%d errors=%d | %s\n", time.Since(start).Seconds(), st.ok, st.errs, win.line())
 		}
 	}
+}
+
+// window holds the counts since the last progress line (O1), so E3 can show
+// when errors happened and how the version mix shifted. Owned by aggregate,
+// like stats. Results are bucketed by completion time, not send time: a
+// request that times out lands in the window where its timeout fired.
+type window struct {
+	ok, errs int
+	classes  map[string]int
+	versions map[string]int
+}
+
+func newWindow() *window {
+	return &window{classes: map[string]int{}, versions: map[string]int{}}
+}
+
+func (w *window) add(r result) {
+	if r.class != "" {
+		w.errs++
+		w.classes[r.class]++
+		return
+	}
+	w.ok++
+	w.versions[r.version]++
+}
+
+// line formats the window and resets it. Classes keep the report order and
+// zeros are omitted. Versions are sorted and %q-escaped: they come from the server.
+func (w *window) line() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "win ok=%d errors=%d", w.ok, w.errs)
+	for _, c := range errorClasses {
+		if n := w.classes[c]; n > 0 {
+			fmt.Fprintf(&b, " %s=%d", c, n)
+		}
+	}
+	b.WriteString(" | ver")
+	for _, v := range slices.Sorted(maps.Keys(w.versions)) {
+		fmt.Fprintf(&b, " %q=%d", v, w.versions[v])
+	}
+	*w = *newWindow()
+	return b.String()
 }
 
 func (s *stats) print(out io.Writer, elapsed time.Duration, sent, skipped int) {

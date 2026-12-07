@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-rat
+  namespace: lab-rat
+  labels:
+    app: lab-rat
+  annotations:
+    kubernetes.io/change-cause: "Initial deployment of lab-rat:v1"
+
+spec:
+  replicas: 3
+
+  revisionHistoryLimit: 10
+  minReadySeconds: 0
+  progressDeadlineSeconds: 600
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: lab-rat
+  template:
+    metadata:
+      labels:
+        app: lab-rat
+    spec:
+        containers:
+          - name: lab-rat
+            image: lab-rat:v1
+            imagePullPolicy: IfNotPresent
+
+            # resources:
+            #   requests:
+            #     cpu: "100m"
+            #     memory: "128Mi"
+            #   limits:
+            #     cpu: "500m"
+            #     memory: "256Mi"
+
+            ports:
+              - name: http
+                containerPort: 8080
+                protocol: TCP
+
+            env:
+              - name: POD_IP
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
+              - name: STARTUP_DELAY
+                value: "10s"

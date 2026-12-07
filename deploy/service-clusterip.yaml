@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-rat
+  namespace: lab-rat
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: lab-rat
+  
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http

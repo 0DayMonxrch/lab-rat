@@ -104,3 +104,27 @@ func TestPercentile(t *testing.T) {
 		}
 	}
 }
+
+// TestWindowLine covers the per-second progress line (O1): this second's
+// counts by error class (fixed order, zeros omitted) and by version (sorted,
+// %q-escaped because the value comes from the server), then a reset.
+func TestWindowLine(t *testing.T) {
+	w := newWindow()
+	w.add(result{version: "v2"})
+	w.add(result{version: "v1"})
+	w.add(result{version: "v1"})
+	w.add(result{class: classEOF})
+	w.add(result{class: classConnRefused})
+	w.add(result{class: classConnRefused})
+	w.add(result{version: "x\ny"})
+
+	got := w.line()
+	want := `win ok=4 errors=3 conn_refused=2 eof=1 | ver "v1"=2 "v2"=1 "x\ny"=1`
+	if got != want {
+		t.Fatalf("line:\n got %s\nwant %s", got, want)
+	}
+
+	if got := w.line(); got != "win ok=0 errors=0 | ver" {
+		t.Fatalf("after reset: got %q", got)
+	}
+}

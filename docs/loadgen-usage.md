@@ -21,6 +21,7 @@ Help: `go run ./cmd/loadgen -h` lists the flags.
 | 4xx counted as `other` | `go run ./cmd/loadgen -url 'http://localhost:8080/slow?ms=abc' -duration 3s` | Every request counted as `other` |
 
 Notes:
+- Each 1s progress line has two parts (O1). First come the running totals. After `| win` come **that second's** counts: ok, errors, the non-zero error classes, then `| ver` with that second's versions. Results land in the window where they *complete*, so a timed-out request shows up `-timeout` after it was sent. Example: `t=  2s ok=0 errors=9 | win ok=0 errors=5 conn_refused=5 | ver`.
 - The crash and startup rows preview correction C1 locally: the crash shows what a Pod with no restart looks like, and the startup row shows the window where nothing is listening.
 - With one local process, the hostname counts always show 100% for one host. The skew from C2 only shows up in-cluster with 3 replicas.
 - If you run it many times, build once instead of using `go run`: `go build -o bin/loadgen ./cmd/loadgen` (add `bin/` to `.gitignore`).

@@ -64,7 +64,7 @@ docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' | grep lab-rat
 docker history lab-rat:single-stage
 ```
 
-## Load into minikube (not yet: wait for go-ahead)
+## Load into minikube 
 
 ```sh
 minikube image load lab-rat:v1
@@ -72,7 +72,7 @@ minikube image load lab-rat:v2
 minikube image ls | grep lab-rat
 ```
 
-Alternative, for understanding only: `eval $(minikube docker-env)` makes `docker build` target the node's daemon directly (PRD §6).
+The node runtime is **containerd** (PRD K1), so `minikube docker-env` doesn't apply. To see what the kubelet actually has, run `minikube ssh -- sudo crictl images | grep lab-rat`.
 
 ## Cleanup
 
